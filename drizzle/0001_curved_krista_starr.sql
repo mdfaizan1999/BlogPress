@@ -1,1 +1,0 @@
-ALTER TABLE `posts` ADD `external_url` text;
