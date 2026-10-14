@@ -1,0 +1,1 @@
+export function GET(request:Request){return new Response('User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /studio\nDisallow: /email\nDisallow: /analytics\nDisallow: /seo\nDisallow: /profile-settings\nDisallow: /unsubscribe\nSitemap: '+new URL(request.url).origin+'/sitemap.xml\n',{headers:{'Content-Type':'text/plain'}});}

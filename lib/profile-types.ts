@@ -1,0 +1,10 @@
+import type {Profile,Post} from './types';
+import type {Access} from './admin-types';
+import type {EmailPreferences} from './growth-types';
+export const socialPlatforms=['instagram','youtube','facebook','linkedin','telegram','pinterest','x','threads','bluesky','website'] as const;
+export type SocialPlatform=typeof socialPlatforms[number];
+export const accents={sage:'#607b47',ocean:'#316f88',rose:'#a75673',amber:'#956a26',plum:'#785486'};
+export type ProfileDetails={cover:string;social:Record<SocialPlatform,string>;seoTitle:string;seoDescription:string;socialImage:string;noIndex:boolean;pinned:string[];topics:string[];location:string;languages:string[];businessEmail:string;whatsapp:string;showEmail:boolean;showWhatsApp:boolean;accent:keyof typeof accents;coverStyle:'wide'|'compact'|'hidden';defaultTab:'Stories'|'Links'};
+export const defaultProfileDetails:ProfileDetails={cover:'',social:{instagram:'',youtube:'',facebook:'',linkedin:'',telegram:'',pinterest:'',x:'',threads:'',bluesky:'',website:''},seoTitle:'',seoDescription:'',socialImage:'',noIndex:false,pinned:[],topics:[],location:'',languages:[],businessEmail:'',whatsapp:'',showEmail:false,showWhatsApp:false,accent:'sage',coverStyle:'wide',defaultTab:'Stories'};
+export type ProfileRequest={id:string;userId:string;kind:'verification'|'deletion';status:'pending'|'approved'|'rejected'|'cancelled';message:string;decisionNote:string;createdAt:string;updatedAt:string;name?:string;handle?:string};
+export type ProfileSettingsState={profile:Profile|null;details:ProfileDetails;access:Access;posts:Post[];preferences:EmailPreferences;emailEnabled:boolean;blocked:Profile[];creators:Profile[];requests:ProfileRequest[]};

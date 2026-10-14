@@ -1,0 +1,1 @@
+export function coverSetting(value:unknown,fallback=1){if(value===undefined)return fallback===0?0:1;if(typeof value!=='boolean')throw new Error('Choose on or off for the article cover.');return value?1:0;}

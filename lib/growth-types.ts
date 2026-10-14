@@ -1,0 +1,6 @@
+export type PostSeo={postId:string;slug:string;title:string;description:string;socialImage:string;noIndex:number;updatedAt:string};
+export type EmailPreferences={stories:boolean;editorial:boolean};
+export type EmailConfig={enabled:boolean;fromEmail:string;fromName:string;origin:string;apiKeyConfigured:boolean};
+export type EmailJob={id:string;userId:string;recipient:string|null;postId:string;kind:string;subject:string;status:string;attempts:number;error:string;createdAt:string;sentAt:string|null};
+export type AnalyticsData={profileViews:number;audienceReaders:number;returningReaders:number;newFollowers:number;readerFollowers:number;conversionRate:number;linkClicks:number;newsletterSubscribers:number;links:{targetId:string;label:string;host:string;clicks:number;readers:number}[];days:number;views:number;readers:number;averageSeconds:number;engaged:number;daily:{date:string;views:number;readers:number}[];sources:{source:string;views:number}[];posts:{postId:string;title:string;views:number;readers:number;averageSeconds:number;likes:number;comments:number}[]};
+export type GrowthState={seo:PostSeo[];email:EmailConfig;jobs:EmailJob[];emailCounts:{queued:number;accepted:number;failed:number;cancelled:number};analytics:AnalyticsData};

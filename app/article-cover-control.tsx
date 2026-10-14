@@ -1,0 +1,4 @@
+'use client';
+import {parseContent} from '@/lib/content';
+import './article-cover.css';
+export default function ArticleCoverControl({checked,onChange,content='',format,disabled=false}:{checked:boolean;onChange:(checked:boolean)=>void;content?:string;format?:string;disabled?:boolean}){const video=format==='markdown'&&parseContent(content).some(b=>b.kind==='video');return <div className="article-cover-control"><label><span><b>Show cover image in article</b><small>{checked?'On — cover appears above the story.':'Off — article opens without a cover image.'}</small></span><input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={e=>onChange(e.target.checked)}/></label><p>{video?'YouTube video added. Turn the cover off if you prefer readers to see your video without a cover above it.':'Choose whether the cover appears at the top of this article.'}</p><small>The image stays saved for story cards and sharing.</small></div>;}

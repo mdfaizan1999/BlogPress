@@ -1,0 +1,4 @@
+import {adminDb} from './access';
+import {readerHash} from './analytics';
+export async function audienceIdentity(request:Request){const old=request.headers.get('cookie')?.match(/(?:^|;\s*)bp_reader=([a-f0-9-]{36})/)?.[1],cookie=old??crypto.randomUUID();return {visitor:await readerHash(cookie),cookie,headers:{'Cache-Control':'no-store','Set-Cookie':`bp_reader=${cookie}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`}};}
+export async function audienceEvent(author:string,visitor:string,kind:string,target='',label='',host=''){const now=new Date().toISOString(),key=visitor+':'+author+':'+kind+':'+target+':'+Math.floor(Date.now()/(kind==='link_click'?300000:1800000));await adminDb().prepare('INSERT OR IGNORE INTO audience_events(id,author_id,visitor_id,kind,target_id,label,host,visit_key,created_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),author,visitor,kind,target,label.slice(0,160),host.slice(0,250),key,now).run();}

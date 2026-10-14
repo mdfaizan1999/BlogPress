@@ -1,0 +1,7 @@
+import {publishDueStories} from '@/lib/publishing';
+import {profilePath} from '@/lib/profile-url';
+import {adminDb,getSettings} from '@/lib/access';
+import {publicSeo,storyPath} from '@/lib/seo';
+export const dynamic='force-dynamic';
+const xml=(s:string)=>s.replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]!));
+export async function GET(request:Request){await publishDueStories();const origin=new URL(request.url).origin,seo=await publicSeo(),posts=(await adminDb().prepare("SELECT p.id,p.updated_at AS updatedAt FROM posts p JOIN profiles a ON a.id=p.author_id WHERE p.status='published' AND a.status='active'").all<{id:string;updatedAt:string}>()).results,profiles=(await adminDb().prepare("SELECT handle FROM profiles WHERE status='active' AND COALESCE(json_extract(details_json,'$.noIndex'),0)=0").all<{handle:string}>()).results;const rows=[{url:origin+'/',date:''},...profiles.map(p=>({url:origin+profilePath(p.handle),date:''})),...posts.filter(p=>!seo.find(s=>s.postId===p.id)?.noIndex).map(p=>({url:origin+storyPath(p.id,seo),date:p.updatedAt}))];return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+rows.map(r=>'<url><loc>'+xml(r.url)+'</loc>'+(r.date?'<lastmod>'+xml(r.date)+'</lastmod>':'')+'</url>').join('')+'</urlset>',{headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'no-store'}});}

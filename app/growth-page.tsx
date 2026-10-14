@@ -1,0 +1,6 @@
+import {requireChatGPTUser} from './chatgpt-auth';
+import {accessFor,canManage} from '@/lib/access';
+import {loadPlatform} from '@/lib/platform';
+import {GET} from './api/growth/route';
+import GrowthClient,{type GrowthInitial} from './growth-client';
+export default async function GrowthPage({section,admin=false}:{section:string;admin?:boolean}){const user=await requireChatGPTUser((admin?'/admin/':'/')+section),access=await accessFor(user);if(access.status!=='active'||admin&&(!canManage(access)||section==='email'&&access.role!=='admin'))return <main className="admin-denied"><h1>Access required</h1><p>This section requires an active {admin?'authorized administrator or editor':'account'}.</p><a className="primary-button" href="/">Back to BlogPress</a></main>;const response=await GET(new Request('https://blogpress.er-mdfaizan2k19.chatgpt.site/api/growth?admin='+(admin?'1':'0')));if(!response.ok)return <main className="admin-denied"><h1>Growth tools are unavailable.</h1><p>Please try again shortly.</p><a href="/studio">Back to Creator Studio</a></main>;const initial=await response.json() as GrowthInitial;return <GrowthClient initial={initial} section={section} admin={admin} access={access} profile={(await loadPlatform()).profile}/>;}

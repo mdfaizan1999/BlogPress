@@ -1,0 +1,5 @@
+'use client';
+import './story-redirect-control.css';
+export default function StoryRedirectControl({checked,url,onChange,disabled=false}:{checked:boolean;url:string;onChange:(change:{redirectEnabled?:boolean;redirectUrl?:string})=>void;disabled?:boolean}){
+ return <div className="story-redirect-control"><label className="story-redirect-toggle"><span><b>Read Full Story redirect</b><small>{checked?'ON — open your website article.':'OFF — open the full article on BlogPress.'}</small></span><input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={e=>onChange({redirectEnabled:e.target.checked})}/></label>{(checked||url)&&<label className="story-redirect-url">Your website article URL<input type="url" value={url} maxLength={2048} placeholder="https://yourwebsite.com/article" disabled={disabled} onChange={e=>onChange({redirectUrl:e.target.value})}/><small>{checked?'A complete http:// or https:// article URL is required.':'This URL stays saved. Turn redirect on to use it.'}</small></label>}<p>This changes the Read Full Story button in swipe view. Your BlogPress story and share link remain available.</p></div>;
+}

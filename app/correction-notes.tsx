@@ -1,0 +1,4 @@
+'use client';
+import {useEffect,useState} from 'react';
+import './community.css';
+export default function CorrectionNotes({postId}:{postId:string}){const [notes,setNotes]=useState<{id:string;note:string;publishedAt:string}[]>([]);useEffect(()=>{const ctrl=new AbortController();fetch('/api/creator-tools?corrections='+encodeURIComponent(postId),{signal:ctrl.signal}).then(async r=>r.ok?await r.json() as {notes:{id:string;note:string;publishedAt:string}[]}:{notes:[]}).then(d=>setNotes(d.notes)).catch(()=>{});return()=>ctrl.abort()},[postId]);return notes.length?<section className="correction-public" aria-label="Article corrections"><h2>Corrections & updates</h2>{notes.map(n=><div key={n.id}><time dateTime={n.publishedAt}>{new Date(n.publishedAt).toLocaleDateString()}</time><p>{n.note}</p></div>)}</section>:null}

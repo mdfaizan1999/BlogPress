@@ -1,0 +1,11 @@
+import type {PublicCreatorAd} from './creator-ads-types';
+import type {ProfileDetails} from './profile-types';
+import type {PostSeo,EmailPreferences} from './growth-types';
+import type {Access,SiteSettings,AdUnit} from './admin-types';
+export type Profile = { id:string; handle:string; name:string; bio:string; avatar:string; topic:string; followers:number; createdAt?:string; details?:ProfileDetails; sample?:boolean; verified?:number;rssEnabled?:number };
+export type Post = { id:string; authorId:string; title:string; excerpt:string; content:string; image:string; topic:string; status:string; link:string; createdAt:string; updatedAt:string; likes:number; commentCount:number; tags?:string[];scheduledAt?:string;scheduleTimezone?:string;publishedAt?:string;trendScore?:number;readers7?:number;showCover?:number;redirectEnabled?:number;redirectUrl?:string;contentFormat?:string;reviewNote?:string; featured?:number; sample?:boolean };
+export type LinkItem = {id:string;authorId:string;title:string;url:string;position:number};
+export type Comment = {id:string;userId:string;postId:string;content:string;createdAt:string;name:string;avatar:string;parentId?:string|null;pinned?:number;verified?:number};
+export type Notice = {id:string;postId:string;title:string;read:number;createdAt:string;commentId?:string|null};
+export type PlatformState = {user:{id:string;name:string}|null;profile:Profile|null;profiles:Profile[];posts:Post[];drafts:Post[];scheduled:Post[];followedTopics:string[];topicOptions:string[];submissions:Post[];access:Access;settings:SiteSettings;ads:AdUnit[];creatorAds:PublicCreatorAd[];seo:PostSeo[];emailPreferences:EmailPreferences;links:LinkItem[];follows:string[];bookmarks:string[];reactions:string[];comments:Comment[];notifications:Notice[];error?:string};
+export const topics = ['For you','Travel','Lifestyle','Design','Food','Technology','Photography'];

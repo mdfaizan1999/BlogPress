@@ -1,0 +1,19 @@
+'use client';
+import {useState,useRef,useEffect} from 'react';
+import type {RecoveryCopy,StorySnapshot} from '@/lib/publishing-types';
+export default function useStoryRecovery(snapshot:StorySnapshot,open:boolean,userId?:string){
+ const [copies,setCopies]=useState<RecoveryCopy[]>([]),[status,setStatus]=useState('Recovery ready'),[conflict,setConflict]=useState(false);
+ const session=useRef({key:'',version:0,saved:'',blocked:false}),latest=useRef(snapshot),working=useRef<Promise<boolean>|null>(null);latest.current=snapshot;
+ async function refresh(){if(!userId)return;try{const r=await fetch('/api/publishing');if(r.ok)setCopies((await r.json() as {copies?:RecoveryCopy[]}).copies??[])}catch{}}
+ useEffect(()=>{setCopies([]);void refresh()},[userId]);
+ function begin(value:StorySnapshot,key:string,version=0,dirty=false){session.current={key,version,saved:dirty?'':JSON.stringify(value),blocked:false};latest.current=value;setConflict(false);setStatus(version?'Recovery copy loaded':'All changes saved')}
+ async function flush():Promise<boolean>{if(working.current){await working.current;if(session.current.saved!==JSON.stringify(latest.current))return flush();return !session.current.blocked}const entry=session.current,current=latest.current,serialized=JSON.stringify(current);if(!entry.key||entry.saved===serialized)return true;if(entry.blocked)return false;if(!current.title&&!current.content&&!current.image)return true;setStatus('Saving recovery copy…');const pending=(async()=>{try{const r=await fetch('/api/publishing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'autosave',key:entry.key,version:entry.version,snapshot:current})}),out=await r.json() as {error?:string;version:number;updatedAt:string};if(!r.ok){if(r.status===409){entry.blocked=true;setConflict(true)}throw new Error(out.error??'Autosave failed.')}entry.version=out.version;entry.saved=serialized;if(session.current===entry){setStatus('Autosaved · '+new Date(out.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));setCopies(list=>[{key:entry.key,snapshot:current,version:entry.version,updatedAt:out.updatedAt},...list.filter(x=>x.key!==entry.key)].slice(0,20))}return true}catch(e){setStatus(e instanceof Error?e.message:'Autosave unavailable. Retry or save your draft.');return false}finally{working.current=null}})();working.current=pending;const okay=await pending;if(okay&&session.current===entry&&entry.saved!==JSON.stringify(latest.current))return flush();return okay}
+ const serialized=JSON.stringify(snapshot);
+ useEffect(()=>{if(!open)return;const timer=setTimeout(()=>void flush(),2000);return()=>clearTimeout(timer)},[open,serialized]);
+ useEffect(()=>{if(!open&&session.current.key)void flush()},[open]);
+ useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(session.current.key&&session.current.saved!==JSON.stringify(latest.current)){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[]);
+ async function discard(key:string,version:number){try{const r=await fetch('/api/publishing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'discard',key,version})});if(!r.ok){setStatus((await r.json() as {error?:string}).error??'Could not discard recovery copy.');await refresh();return false}setCopies(list=>list.filter(x=>x.key!==key));return true}catch{return false}}
+ async function finish(){const entry=session.current;entry.saved=JSON.stringify(latest.current);if(entry.version)await discard(entry.key,entry.version);session.current={key:'',version:0,saved:'',blocked:false};setStatus('All changes saved')}
+ function abandon(){session.current={key:'',version:0,saved:'',blocked:false};setConflict(false);setStatus('Recovery ready')}
+ return {abandon,copies,status,conflict,begin,flush,finish,refresh,discard};
+}

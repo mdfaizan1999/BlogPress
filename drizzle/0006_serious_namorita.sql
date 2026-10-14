@@ -1,0 +1,1 @@
+ALTER TABLE `creator_ads` ADD `domain_approved` integer DEFAULT 0 NOT NULL;

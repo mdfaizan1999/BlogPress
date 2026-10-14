@@ -1,0 +1,7 @@
+import {adminDb,getSettings} from './access';
+import {siteOrigin} from './site-origin';
+import {eligibleCreatorAd,type CreatorAd,type CreatorAdsState,type PublicCreatorAd} from './creator-ads-types';
+export const adsColumns='a.user_id AS userId,a.publisher_id AS publisherId,a.story_slot AS storySlot,a.profile_slot AS profileSlot,a.enabled,a.domain_approved AS domainApproved,a.status,a.note,a.updated_at AS updatedAt,a.reviewed_at AS reviewedAt';
+export async function creatorAdsState(userId:string):Promise<CreatorAdsState>{const [config,settings,profile]=await Promise.all([adminDb().prepare('SELECT '+adsColumns+' FROM creator_ads a WHERE a.user_id=?').bind(userId).first<CreatorAd>(),getSettings(),adminDb().prepare("SELECT id FROM profiles WHERE id=? AND status='active'").bind(userId).first()]);return {config,deliveryEnabled:settings.creatorAdsEnabled,profileReady:!!profile,domain:new URL(siteOrigin).hostname};}
+export async function reviewCreatorAds(){return (await adminDb().prepare('SELECT '+adsColumns+',p.name,p.handle,p.status AS accountStatus FROM creator_ads a JOIN profiles p ON p.id=a.user_id ORDER BY a.updated_at DESC').all<CreatorAd>()).results;}
+export async function publicCreatorAds():Promise<PublicCreatorAd[]>{const s=await getSettings();return (await reviewCreatorAds()).filter(c=>eligibleCreatorAd(c,s.creatorAdsEnabled)).map(({userId,publisherId,storySlot,profileSlot})=>({userId,publisherId,storySlot,profileSlot}));}

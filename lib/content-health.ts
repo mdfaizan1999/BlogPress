@@ -1,0 +1,28 @@
+import {adminDb} from './access';
+import {verifyPublicUrl} from './public-fetch';
+import {languages} from './reader-types';
+export type HealthLink={url:string;kind:string;status:'ok'|'broken'|'redirect'|'restricted'|'unverified'|'internal';detail:string};
+export type HealthReport={links:HealthLink[];omitted:number;issues:string[]};
+type HealthPost={id:string;title:string;content:string;image:string;link:string;redirect_enabled:number;redirect_url:string;show_cover:number;updated_at:string;status:string};
+export function healthTargets(p:HealthPost){const urls=new Map<string,string>();if(p.show_cover&&p.image)urls.set(p.image,'Cover');if(p.link)urls.set(p.link,'Story link');if(p.redirect_enabled)urls.set(p.redirect_url,'Read Full Story destination');for(const match of p.content.matchAll(/(!?)\[[^\]]*\]\(([^\s)]+)\)/g))urls.set(match[2],match[1]?'Article image':'Article link');for(const match of p.content.matchAll(/@youtube\(([^\s)]+)\)/g))urls.set(match[1],'YouTube');return Array.from(urls,([url,kind])=>({url,kind}));}
+export async function checkHealthLink(url:string,kind:string,fetcher:typeof fetch=fetch):Promise<HealthLink>{
+ if(/^\/(media|images)\/[\w./-]+$/.test(url))return {url,kind,status:'internal',detail:'Internal media path. Preview the story to verify this image.'};
+ try{await verifyPublicUrl(url,fetcher);const r=await fetcher(url,{method:'HEAD',redirect:'manual',signal:AbortSignal.timeout(8000),headers:{Accept:'text/html,image/*;q=0.8,*/*;q=0.5'}});await r.body?.cancel();
+ if(r.status>=200&&r.status<300)return {url,kind,status:'ok',detail:'Reachable (HTTP '+r.status+').'};
+ if(r.status>=300&&r.status<400)return {url,kind,status:'redirect',detail:'HTTP '+r.status+' redirect. Check its final destination manually; no redirect was followed.'};
+ if([404,410].includes(r.status))return {url,kind,status:'broken',detail:'Destination unavailable (HTTP '+r.status+').'};
+ if([401,403,429].includes(r.status))return {url,kind,status:'restricted',detail:'Access restricted or rate limited (HTTP '+r.status+'). This does not prove a broken link.'};
+ return {url,kind,status:'unverified',detail:'Could not confirm this destination (HTTP '+r.status+').'};
+ }catch{return {url,kind,status:'unverified',detail:'Not verified: HTTPS/public DNS required, or the site timed out. Preview manually.'};}
+}
+export async function healthState(userId:string){const rows=await adminDb().prepare("SELECT p.id,p.title,p.status,p.updated_at AS updatedAt,COALESCE(m.language,'und') AS language,h.checked_at AS checkedAt,h.revision,h.report_json AS reportJson,h.lease_until AS leaseUntil FROM posts p LEFT JOIN post_reading_meta m ON m.post_id=p.id LEFT JOIN content_health h ON h.post_id=p.id WHERE p.author_id=? ORDER BY p.updated_at DESC LIMIT 200").bind(userId).all<{id:string;title:string;status:string;updatedAt:string;language:string;checkedAt:string|null;revision:string|null;reportJson:string|null;leaseUntil:string|null}>();return {posts:rows.results.map(({reportJson,...r})=>{let report:HealthReport|null=null;try{report=reportJson?JSON.parse(reportJson):null;}catch{}return {...r,report,stale:Date.now()-Date.parse(r.updatedAt)>90*86400000,changed:r.revision!==r.updatedAt};})};}
+export async function checkStoryHealth(userId:string,id:string,fetcher:typeof fetch=fetch){
+ const db=adminDb(),p=await db.prepare('SELECT * FROM posts WHERE id=? AND author_id=?').bind(id,userId).first<HealthPost>();if(!p)throw new Error('Your story was not found.');
+ const now=new Date().toISOString(),lease=new Date(Date.now()+90000).toISOString(),cooldown=new Date(Date.now()-300000).toISOString();
+ await db.prepare("INSERT OR IGNORE INTO content_health(post_id,revision,report_json,checked_at,lease_until) SELECT id,'','{}','','' FROM posts WHERE id=? AND author_id=?").bind(id,userId).run();
+ const claimed=await db.prepare('UPDATE content_health SET lease_until=? WHERE post_id=? AND lease_until<? AND (checked_at<? OR revision<>?)').bind(lease,id,now,cooldown,p.updated_at).run();if(!claimed.meta.changes)throw new Error('A check is running or was completed in the last five minutes.');
+ try{const targets=healthTargets(p),links:HealthLink[]=[];for(let i=0;i<Math.min(6,targets.length);i+=2)links.push(...await Promise.all(targets.slice(i,i+2).map(t=>checkHealthLink(t.url,t.kind,fetcher))));const issues:string[]=[];if(p.redirect_enabled&&!p.redirect_url)issues.push('Read Full Story redirect is enabled without a destination.');if(p.show_cover&&!p.image)issues.push('Cover is enabled without a custom cover image.');if(!p.content.trim())issues.push('Article content is empty.');if(Date.now()-Date.parse(p.updated_at)>90*86400000)issues.push('This article has not been updated in 90 days. Review its information.');const report:HealthReport={links,omitted:Math.max(0,targets.length-6),issues};
+ await db.prepare('UPDATE content_health SET revision=?,report_json=?,checked_at=?,lease_until=\'\' WHERE post_id=? AND lease_until=? AND EXISTS (SELECT 1 FROM posts WHERE id=? AND author_id=?)').bind(p.updated_at,JSON.stringify(report),now,id,lease,id,userId).run();return report;
+ }finally{await db.prepare("UPDATE content_health SET lease_until='' WHERE post_id=? AND lease_until=?").bind(id,lease).run();}
+}
+export async function setStoryLanguage(userId:string,postId:string,language:string){if(!languages.some(x=>x[0]===language))throw new Error('Choose a supported language.');const r=await adminDb().prepare('INSERT INTO post_reading_meta(post_id,language,updated_at) SELECT id,?,? FROM posts WHERE id=? AND author_id=? ON CONFLICT(post_id) DO UPDATE SET language=excluded.language,updated_at=excluded.updated_at').bind(language,new Date().toISOString(),postId,userId).run();if(!r.meta.changes)throw new Error('Your story was not found.');}

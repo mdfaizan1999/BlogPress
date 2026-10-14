@@ -1,0 +1,1 @@
+ALTER TABLE `posts` ADD `show_cover` integer DEFAULT 1 NOT NULL;
